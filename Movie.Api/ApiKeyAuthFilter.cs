@@ -1,30 +1,20 @@
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
-
 namespace Movie.Api;
 
-public class ApiKeyAuthFilter : IAuthorizationFilter
+public class ApiKeyAuthFilter(IConfiguration configuration) : IEndpointFilter
 {
-    private readonly IConfiguration _configuration;
-
-    public ApiKeyAuthFilter(IConfiguration configuration)
-    {
-        _configuration = configuration;
-    }
-
-    public void OnAuthorization(AuthorizationFilterContext context)
+    public async ValueTask<object?> InvokeAsync(EndpointFilterInvocationContext context, EndpointFilterDelegate next)
     {
         if (!context.HttpContext.Request.Headers.TryGetValue(ApiConstants.ApiKeyHeaderName,
                 out var extractedApiKey))
         {
-            context.Result = new UnauthorizedObjectResult("API Key missing");
-            return;
+            return Results.Json("API Key missing", statusCode: StatusCodes.Status401Unauthorized);
         }
 
-        var apiKey = _configuration["ApiKey"]!;
-        if (apiKey != extractedApiKey)
+        if (configuration["ApiKey"] != extractedApiKey)
         {
-            context.Result = new UnauthorizedObjectResult("Invalid API Key");
+            return Results.Json("Invalid API Key", statusCode: StatusCodes.Status401Unauthorized);
         }
+
+        return await next(context);
     }
 }

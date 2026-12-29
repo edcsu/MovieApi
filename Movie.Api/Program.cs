@@ -1,47 +1,18 @@
 using System.Text;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
-using Microsoft.OpenApi.Models;
 using Movie.Api;
 using Movie.Api.Endpoints;
 using Movie.Api.Health;
 using Movie.Api.Mappings;
-using Movie.Api.Swagger;
+using Movie.Api.OpenApi;
 using Movies.Application;
 using Movies.Application.Database;
-using Swashbuckle.AspNetCore.SwaggerGen;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
-
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
-
-// builder.Services.AddControllers();
-
-builder.Services.AddSwaggerGen(options =>
-{
-    options.SwaggerDoc("v1", new OpenApiInfo
-    {
-        Version = "v1",
-        Title = "Movies API",
-        Description = "An ASP.NET Core Web API for managing movies",
-        TermsOfService = new Uri("https://example.com/terms"),
-        Contact = new OpenApiContact
-        {
-            Name = "Ssewannonda Keith Edwin",
-            Email = "skeith696@gmail.com",
-        },
-    });
-    
-    options.OperationFilter<SwaggerDefaultValues>();
-});
-
-builder.Services.AddTransient<IConfigureOptions<SwaggerGenOptions>, ConfigureSwaggerOptions>();
-builder.Services.AddSwaggerGen(x => x.OperationFilter<SwaggerDefaultValues>());
 
 builder.Services.AddApplicationServices();
 
@@ -73,17 +44,15 @@ builder.Services.AddAuthentication(x =>
     };
 });
 
-builder.Services.AddScoped<ApiKeyAuthFilter>();
-
 builder.Services.AddApiVersioning(x =>
 {
     x.DefaultApiVersion = new ApiVersion(1.0);
     x.AssumeDefaultVersionWhenUnspecified = true;
     x.ReportApiVersions = true;
     x.ApiVersionReader = new MediaTypeApiVersionReader("api-version");
-}).AddApiExplorer();
-
-builder.Services.AddEndpointsApiExplorer();
+})
+.AddApiExplorer(x => x.GroupNameFormat = "'v'VVV")
+.AddOpenApi(x => x.Document.AddDocumentTransformer<ApiInfoDocumentTransformer>());
 
 builder.Services.AddHealthChecks()
     .AddCheck<DatabaseHealthCheck>(DatabaseHealthCheck.Name);
@@ -107,21 +76,14 @@ var app = builder.Build();
 app.CreateApiVersionSet();
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+app.MapOpenApi().WithDocumentPerVersion();
+app.MapScalarApiReference(options =>
 {
-}
-
-app.UseSwagger();
-app.UseSwaggerUI(options =>
-{
-    options.RoutePrefix = string.Empty;
     foreach (var description in app.DescribeApiVersions())
     {
-        options.SwaggerEndpoint( $"/swagger/{description.GroupName}/swagger.json",
-            description.GroupName);
+        options.AddDocument(description.GroupName);
     }
 });
-app.MapOpenApi(); 
 
 app.UseHttpsRedirection();
 
