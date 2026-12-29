@@ -7,8 +7,11 @@ public static class EndpointsExtensions
 {
     public static IEndpointRouteBuilder MapApiEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapMovieEndpoints();
-        app.MapRatingEndpoints();
+        var versioned = app.MapGroup(string.Empty)
+            .WithApiVersionSet(ApiVersioning.VersionSet);
+
+        versioned.MapMovieEndpoints();
+        versioned.MapRatingEndpoints();
         return app;
     }
 }
